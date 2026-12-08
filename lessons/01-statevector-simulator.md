@@ -13,8 +13,25 @@ example in [`examples/01_bell_and_ghz.py`](../examples/01_bell_and_ghz.py).
 ## 1. The rules of the game
 
 1. **State.** n qubits are described by a vector of 2^n complex amplitudes,
-   normalised so that sum |a_i|^2 = 1. Index i is a bitstring, e.g. `|01>` is
-   index 1 for two qubits.
+   normalised so that sum |a_i|^2 = 1. Index i is a bitstring read as a binary
+   number, with qubit 0 as the leftmost (most significant) bit:
+
+   | bitstring | index i | | bitstring | index i |
+   |-----------|---------|-|-----------|---------|
+   | `\|00>`   | 0       | | `\|000>`  | 0       |
+   | `\|01>`   | 1       | | `\|001>`  | 1       |
+   | `\|10>`   | 2       | | `\|010>`  | 2       |
+   | `\|11>`   | 3       | | `\|011>`  | 3       |
+   |           |         | | `\|100>`  | 4       |
+   |           |         | | `\|101>`  | 5       |
+   |           |         | | `\|110>`  | 6       |
+   |           |         | | `\|111>`  | 7       |
+
+   So a 2-qubit state is the vector `[a_00, a_01, a_10, a_11]`, and in general
+   `|q0 q1 ... q_{n-1}>` has index `q0*2^(n-1) + ... + q_{n-2}*2 + q_{n-1}`.
+   For example `|101>` is `1*4 + 0*2 + 1*1 = 5`. The Bell state
+   `(|00> + |11>)/sqrt(2)` is therefore `[0.707, 0, 0, 0.707]`, which is what
+   the example script prints.
 2. **Gates.** Computation applies *unitary* matrices to the state. Unitary means
    norm-preserving and reversible.
 3. **Measurement.** Reading out all qubits yields bitstring i with probability
