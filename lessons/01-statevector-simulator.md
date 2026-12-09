@@ -41,6 +41,14 @@ Terms used throughout the lesson. Skim them now and come back as needed.
   and can be undone.
 - **Measurement and shot.** Reading out the register. One measurement of all
   qubits is one *shot* and returns a single random bitstring.
+- **Probability, `P(i)`.** The chance that a measurement returns bitstring `i`:
+  `P(i) = |a_i|^2` (the *Born rule*). The probabilities are non-negative and add up
+  to 1, which is why the amplitudes are normalised. For a single qubit in
+  `a|0> + b|1>`, `P(0) = |a|^2` and `P(1) = |b|^2`: the chances of reading 0 and 1.
+  For one qubit of a larger register, `P(0)` adds up the probabilities of every
+  bitstring in which that qubit is 0. In the Bell state `(|00> + |11>)/sqrt(2)`,
+  `P(00) = P(11) = 0.5`, so qubit 0 reads 0 with probability `P(0) = P(00) + P(01) = 0.5`.
+  In the code, `State.probabilities()` returns the vector of all `P(i)`.
 - **Tensor (Kronecker) product, `⊗`.** How operators or states on separate
   qubits are combined into one on the whole register (see section 2).
 
@@ -69,7 +77,7 @@ Terms used throughout the lesson. Skim them now and come back as needed.
 2. **Gates.** Computation applies *unitary* matrices to the state. Unitary means
    norm-preserving and reversible.
 3. **Measurement.** Reading out all qubits yields bitstring i with probability
-   |a_i|^2 (the Born rule). Each shot gives one random bitstring; the amplitudes
+   P(i) = |a_i|^2 (the Born rule). Each shot gives one random bitstring; the amplitudes
    themselves are never directly observable.
 
 That is the whole model for now. Everything "quantum" (superposition,
