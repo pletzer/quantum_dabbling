@@ -92,8 +92,13 @@ entangled compromise between the two. (This particular chain also has an exact
 solution, via the Jordan-Wigner mapping to free fermions, but that trick does not
 extend to generic Hamiltonians, so we treat it as a black box and check against
 exact diagonalisation instead.) For an infinite chain the balance flips
-at `h = J`, a quantum phase transition, and that critical point is the hardest
-case. We use `J = h = 1`.
+at `h = J`, a quantum phase transition. All the VQE results below use `J = h = 1`,
+the critical point; section 5 also tries `h = 0.5` and `h = 2`, and the critical point
+turns out not to be clearly the hardest case for VQE.
+
+To see how a Hamiltonian is stored, here is a 3-spin chain. (We use `h = 0.5` only
+in this printout, so that the `J` terms and the `h` terms have different
+coefficients and are easy to tell apart.)
 
 ```python
 >>> import qdab as q
@@ -216,6 +221,23 @@ Run `.venv/bin/python examples/02_vqe_ising.py` (about 30 s). With `J = h = 1`:
 
 (Entries are `E_VQE - E_0`, always >= 0 by the variational principle. Seed 0.)
 
+The same runs for other field strengths (`J = 1`, single seed, so treat the
+differences between neighbouring entries with caution):
+
+| h   | qubits | layers 1 | layers 2 | layers 3 | layers 4 |
+|-----|--------|----------|----------|----------|----------|
+| 0.5 | 4      | 4.6e-2   | 2.7e-4   | 5.3e-11  | 4.8e-11  |
+| 0.5 | 6      | 2.1e-2   | 2.1e-2   | 1.1e-2   | 2.6e-4   |
+| 2.0 | 4      | 3.8e-3   | 2.0e-5   | 9.5e-5   | 9.3e-11  |
+| 2.0 | 6      | 7.9e-3   | 3.5e-4   | 2.3e-4   | 1.2e-5   |
+
+At 6 qubits the ordered side (`h = 0.5`) was *harder* than the critical point at 2 and
+3 layers, and the strongly-field-dominated side (`h = 2`) was easiest, which is
+plausible since its ground state is close to the product state `|++...+>`. At 4
+qubits, `h = 2` with 3 layers did worse than with 2 layers (9.5e-5 vs 2.0e-5), so more
+layers do not guarantee a better result from a fixed optimiser and start.
+We have not run enough seeds to say more than this.
+
 ![VQE results](img/vqe_ising.png)
 
 What to notice:
@@ -265,7 +287,8 @@ noise, shot cost and optimisation difficulties like the ones above are the reaso
 3. **Shot noise.** For a random 3-qubit state estimate `<XYZ>` with 100, 10^4 and
    10^6 shots, 50 times each. Plot the standard deviation against shots.
 4. **Phase diagram.** For n = 6, sweep `h` from 0 to 2 (J = 1). Plot the exact
-   `E_0 / n` and the end-to-end VQE error. Where is VQE hardest, and why would you
+   `E_0 / n` and the end-to-end VQE error. Where is VQE hardest (use several seeds; a single run
+   is not conclusive), and why would you
    expect that?
 5. **Order parameter.** Plot `<Z_i Z_{i+1}>` in the ground state against `h`.
 6. **Change the ansatz.** Remove the CNOTs, so the ansatz is a product state. What
