@@ -12,7 +12,7 @@ no physics required.
 | # | Topic | Status |
 |---|-------|--------|
 | 1 | [Build a statevector simulator](lessons/01-statevector-simulator.md) | ready |
-| 2 | [Find a ground state with VQE](lessons/02-vqe-ising.md) (Pauli expectation values, Ising Hamiltonian, shot noise) | ready |
+| 2 | [Find a ground state with the Variational Quantum Eigensolver (VQE)](lessons/02-vqe-ising.md) (Pauli expectation values, Ising Hamiltonian, shot noise) | ready |
 | 3 | QFT and phase estimation | planned |
 | 4 | A quantum linear solver for a 1D Poisson problem (HHL) | planned |
 | 5 | Same circuits in Qiskit / PennyLane, with noise | planned |

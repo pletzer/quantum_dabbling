@@ -1,9 +1,9 @@
-# Lesson 2: Find a ground state with VQE
+# Lesson 2: Find a ground state with the Variational Quantum Eigensolver (VQE)
 
 **Goal:** solve a real problem on the simulator from lesson 1: find the lowest
 energy state of a chain of interacting spins, using the same recipe a quantum
 computer would use (a short parametrised circuit tuned by a classical optimiser).
-Along the way you learn how quantum programs get answers *out* of a state:
+This recipe is called the **Variational Quantum Eigensolver (VQE)**. Along the way you learn how quantum programs get answers *out* of a state:
 expectation values, measurement bases and shot noise.
 
 **You need:** lesson 1 (`State`, gates, sampling) and some comfort with
@@ -19,6 +19,12 @@ example in [`examples/02_vqe_ising.py`](../examples/02_vqe_ising.py).
 
 ## Definition of terms
 
+- **VQE (Variational Quantum Eigensolver).** A hybrid quantum-classical method for
+  finding the lowest eigenvalue (and eigenvector) of a Hamiltonian. *Variational*:
+  it minimises the energy of a trial state, which can never fall below the true
+  ground energy. *Quantum*: the trial state is prepared by a quantum circuit and
+  its energy is estimated by measurement. *Eigensolver*: the goal is an eigenvalue
+  problem. A classical optimiser proposes new circuit parameters each round.
 - **Pauli matrices.** The four 2x2 matrices `I`, `X`, `Y`, `Z`. All are Hermitian
   and unitary, and every 2x2 Hermitian matrix is a combination of them.
 - **Pauli string.** A tensor product of Paulis, one per qubit, written as letters:
