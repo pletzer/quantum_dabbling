@@ -66,8 +66,10 @@ Both have units of energy; only the ratio `h/J` matters for the shape of the
 ground state, and we are free to measure energies in units of `J`. In code they are
 the arguments of `tfim_hamiltonian(n, J, h)`.
 
-The first term therefore rewards neighbours that agree in the `Z` basis (all `|0>`
-or all `|1>`), and the second rewards each spin being in `|+>`.
+For `J, h > 0`, which is all we use, the first term therefore rewards neighbours
+that agree in the `Z` basis (all `|0>` or all `|1>`), and the second rewards each
+spin being in `|+>`. (With `J < 0` the first term would instead reward neighbours
+that disagree, an antiferromagnet; with `h < 0` the second would reward `|->`.)
 
 **Why the two terms compete.** `Z` and `X` on the same qubit *anticommute*:
 `XZ = -ZX`, so their commutator `[Z, X] = ZX - XZ = 2iY` is not zero. The same is
@@ -80,10 +82,10 @@ This matters because operators that commute can be diagonalised together, which
 reduces the problem to a classical one. If `H` were only the `ZZ` terms, or only
 the `X` terms, it would be easy:
 
-- With only the `ZZ` term (`h = 0`), the ground states are `|00...0>` and
+- With only the `ZZ` term (`h = 0`, `J > 0`), the ground states are `|00...0>` and
   `|11...1>`: every bond is satisfied.
-- With only the `X` term (`J = 0`), the ground state is `|++...+>`: every spin is
-  satisfied.
+- With only the `X` term (`J = 0`, `h > 0`), the ground state is `|++...+>`: every
+  spin is satisfied.
 
 These two answers are different states, and since the terms do not commute, no
 common eigenbasis lets us settle each term separately. Each term can only be
