@@ -51,8 +51,23 @@ The transverse-field Ising model (TFIM) on a chain of n spins (qubits):
 H = -J * sum_i Z_i Z_{i+1}  -  h * sum_i X_i
 ```
 
-The first term rewards neighbours that agree in the `Z` basis (all `|0>` or all
-`|1>`). The second rewards each spin being in `|+>`. The two terms do not commute,
+Here `Z_i` means a `Z` acting on qubit `i` and the identity on all others (the
+Pauli string `"IZZI"` has `Z` on qubits 1 and 2, and likewise for `X_i`). The two
+constants set the strength of each term:
+
+- **`J`, the coupling.** The energy scale of the interaction between neighbouring
+  spins. With `J > 0` each pair `Z_i Z_{i+1}` contributes `-J` when the two qubits
+  agree (both `|0>` or both `|1>`, where `Z Z = +1`) and `+J` when they differ, so
+  neighbours prefer to agree (a *ferromagnet*).
+- **`h`, the transverse field.** The energy scale of the field that pulls each spin
+  towards `|+>`, with each `X_i` contributing `-h` in that state.
+
+Both have units of energy; only the ratio `h/J` matters for the shape of the
+ground state, and we are free to measure energies in units of `J`. In code they are
+the arguments of `tfim_hamiltonian(n, J, h)`.
+
+The first term therefore rewards neighbours that agree in the `Z` basis (all `|0>`
+or all `|1>`), and the second rewards each spin being in `|+>`. The two terms do not commute,
 so neither state can satisfy both and the ground state is a genuinely entangled
 compromise. For an infinite chain the balance flips at `h = J`, a quantum phase
 transition, and that critical point is the hardest case. We use `J = h = 1`.
