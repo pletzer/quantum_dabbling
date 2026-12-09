@@ -171,6 +171,77 @@ quantum and the rest is classical.
 -4.758770483143634
 ```
 
+### Classical versus quantum Ising
+
+It helps to ask the same question of the classical and the quantum model.
+
+**Classical Ising.** Each spin is just a bit, `s_i = +1` (our `|0>`) or `-1` (our
+`|1>`). The system is in *one configuration* at a time, like `↑↑↓↑`, and the energy is
+a *function of the configuration*:
+
+```
+E(s) = -J * sum_i s_i s_{i+1}
+```
+
+For 4 spins there are 16 configurations, each with one number as its energy. The
+ground state is the configuration with the smallest number: here all-up or
+all-down, with `E = -3`. You find it by looking through the list.
+
+**Quantum Ising.** Add the transverse field `-h * sum_i X_i`. Two things change.
+
+1. The state is no longer a configuration but a vector of `2^n` amplitudes, a
+   superposition over *all* configurations at once.
+2. The energy is no longer a list of numbers but a `2^n x 2^n` matrix `H`. The `ZZ`
+   part is the classical list, sitting on the diagonal. The `X` part adds
+   off-diagonal entries, because `X` flips a spin and so connects configurations
+   that differ in one spin.
+
+Because of the off-diagonal entries, no single configuration is an eigenvector of `H`.
+The ground state is the lowest eigenvector of the whole matrix, a superposition of
+all configurations.
+
+| | classical Ising | quantum Ising |
+|---|---|---|
+| state | one configuration of n bits | vector of 2^n amplitudes |
+| energy | a function `E(s)`: 2^n numbers | a 2^n x 2^n matrix `H` |
+| ground state | the lowest entry | the lowest eigenvector |
+| what competes | nothing: all terms are diagonal | `Z` and `X` terms do not commute |
+| fluctuations | only from temperature | present even at zero temperature |
+
+At `h = 0` the quantum problem *is* the classical one: `H` is diagonal and the ground
+states are `|00...0>` and `|11...1>`. The transverse field is what makes it a
+different problem. Since `Z` and `X` do not commute, a spin cannot be definitely
+up/down *and* definitely pointing along `x`, which gives quantum fluctuations even at
+zero temperature.
+
+**The numbers, for 4 spins at `J = h = 1`** (from
+[`examples/02b_classical_vs_quantum.py`](../examples/02b_classical_vs_quantum.py)):
+
+| state | energy |
+|-------|--------|
+| best classical configuration (`\|0000>`) | -3.0000 |
+| best product state (each spin tilted independently) | -4.4037 |
+| quantum ground state | **-4.7588** |
+
+The quantum ground state beats both. It is a superposition of configurations (all 16
+bitstrings have non-negligible probability, with the largest only 0.23) and it is
+entangled (across the middle of the chain its Schmidt values are 0.958 and 0.287 rather
+than a single value 1, which is what a product state would give). Neither of these
+exists in the classical problem. The sweep in the script shows the ordering
+`quantum <= product <= classical` for every `h`, with all three equal at `h = 0`.
+
+**Is the classical problem easy?** In 1D, yes: dynamic programming solves it
+efficiently. On general graphs with arbitrary couplings (spin glasses) it is
+*NP-hard*. Here **NP** stands for *nondeterministic polynomial time*, not
+"non-polynomial": it is the class of problems whose answers can be *checked* in
+polynomial time (computing the energy of a given configuration takes about `n`
+steps), and NP-hard means at least as hard as every problem in that class. No
+polynomial-time algorithm is known for NP-hard problems, though it has not been
+proven that none exists (the "P versus NP" question), and quantum computers are not
+believed to solve them efficiently either. The quantum Ising chain is hard for a
+different reason: not a search over configurations, but the exponentially large
+matrix.
+
 ## 2. Getting numbers out of a state: expectation values
 
 The energy of a state is `<H> = sum_k c_k <P_k>`, so everything reduces to
@@ -465,6 +536,10 @@ with exponentially many amplitudes" than as "faster expectation values".
    costs shots?
 9. **Periodic chain.** Use `periodic=True`. Does the ground-state energy per spin
    change? Does the same ansatz still work?
+10. **Classical versus quantum.** Run `examples/02b_classical_vs_quantum.py` for
+   `-n 6` and several values of `--h`. For which `h` is the gap between the best
+   product state and the quantum ground state largest? What does that suggest about
+   where entanglement matters most?
 
 ## 8. How the code is tested
 

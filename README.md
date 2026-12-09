@@ -28,6 +28,7 @@ uv venv && uv pip install -e ".[dev]"
 .venv/bin/pytest
 .venv/bin/python examples/01_bell_and_ghz.py
 .venv/bin/python examples/02_vqe_ising.py   # ~30 s, writes lessons/img/vqe_ising.png
+.venv/bin/python examples/02b_classical_vs_quantum.py   # classical vs quantum Ising
 ```
 
 ## Layout
