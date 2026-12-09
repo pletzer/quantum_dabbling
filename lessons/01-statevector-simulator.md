@@ -12,7 +12,10 @@ example in [`examples/01_bell_and_ghz.py`](../examples/01_bell_and_ghz.py).
 
 ## 1. The rules of the game
 
-1. **State.** n qubits are described by a vector of 2^n complex amplitudes,
+1. **State.** A group of n qubits that we treat as one system is called a
+   **register** (like a CPU register, but it holds a quantum state). A qubit is
+   the quantum version of a bit, and the register's state is described by a
+   vector of 2^n complex amplitudes,
    normalised so that sum |a_i|^2 = 1. Index i is a bitstring read as a binary
    number, with qubit 0 as the leftmost (most significant) bit:
 
