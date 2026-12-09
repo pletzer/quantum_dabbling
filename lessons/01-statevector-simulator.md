@@ -14,7 +14,8 @@ example in [`examples/01_bell_and_ghz.py`](../examples/01_bell_and_ghz.py).
 
 1. **State.** A group of n qubits that we treat as one system is called a
    **register** (like a CPU register, but it holds a quantum state). A qubit is
-   the quantum version of a bit, and the register's state is described by a
+   the quantum version of a bit. The register is the container and the
+   **state** is its contents: the register's state is described by a
    vector of 2^n complex amplitudes,
    normalised so that sum |a_i|^2 = 1. Index i is a bitstring read as a binary
    number, with qubit 0 as the leftmost (most significant) bit:
