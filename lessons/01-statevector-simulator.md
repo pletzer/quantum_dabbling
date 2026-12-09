@@ -10,15 +10,41 @@ matrices, tensor products). No physics background required.
 tests in [`tests/test_statevector.py`](../tests/test_statevector.py),
 example in [`examples/01_bell_and_ghz.py`](../examples/01_bell_and_ghz.py).
 
+## Definition of terms
+
+Terms used throughout the lesson. Skim them now and come back as needed.
+
+- **Qubit.** The quantum version of a bit. Where a bit is 0 or 1, a qubit can be
+  in a combination of both (see *superposition*).
+- **Register.** A group of n qubits that we treat as one system, like a CPU
+  register but holding a quantum state. The register is the container.
+- **State.** The contents of the register: a vector of 2^n complex numbers
+  describing it at a given moment. Gates change the state; the register stays
+  the same n qubits.
+- **Basis state / bitstring.** One of the 2^n definite values the register could
+  be read out as, written `|q0 q1 ... q_{n-1}>` with each `q` equal to 0 or 1,
+  e.g. `|101>`. Each bitstring has an *index* i, its value as a binary number.
+- **Amplitude.** The complex number `a_i` multiplying basis state `i` in the
+  state vector. Amplitudes are not probabilities: they can be negative or
+  complex.
+- **Superposition.** A state with more than one non-zero amplitude, e.g.
+  `(|0> + |1>)/sqrt(2)`.
+- **Entanglement.** A multi-qubit state that cannot be written as a product of
+  single-qubit states, e.g. the Bell state `(|00> + |11>)/sqrt(2)`.
+- **Gate.** An operation applied to one or more qubits, represented by a
+  unitary matrix.
+- **Unitary.** A matrix `U` with `U†U = I`: it preserves the norm of the state
+  and can be undone.
+- **Measurement and shot.** Reading out the register. One measurement of all
+  qubits is one *shot* and returns a single random bitstring.
+- **Tensor (Kronecker) product, `⊗`.** How operators or states on separate
+  qubits are combined into one on the whole register (see section 2).
+
 ## 1. The rules of the game
 
-1. **State.** A group of n qubits that we treat as one system is called a
-   **register** (like a CPU register, but it holds a quantum state). A qubit is
-   the quantum version of a bit. The register is the container and the
-   **state** is its contents: the register's state is described by a
-   vector of 2^n complex amplitudes,
-   normalised so that sum |a_i|^2 = 1. Index i is a bitstring read as a binary
-   number, with qubit 0 as the leftmost (most significant) bit:
+1. **State.** The state of an n-qubit register is a vector of 2^n complex
+   amplitudes, normalised so that sum |a_i|^2 = 1. Index i is a bitstring read
+   as a binary number, with qubit 0 as the leftmost (most significant) bit:
 
    | bitstring | index i | | bitstring | index i |
    |-----------|---------|-|-----------|---------|
