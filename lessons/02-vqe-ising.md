@@ -245,24 +245,29 @@ a proxy for that cost.
 
 ## 5. Results
 
-Run `.venv/bin/python examples/02_vqe_ising.py` (about 30 s). With `J = h = 1`:
+Run `.venv/bin/python examples/02_vqe_ising.py` (about 30 s). With `J = h = 1`.
 
-| qubits | exact E_0 | layers 1 | layers 2 | layers 3 | layers 4 |
-|--------|-----------|----------|----------|----------|----------|
-| 4      | -4.758770 | 2.5e-2   | 1.0e-4   | 5.7e-10  | 7.1e-12  |
-| 6      | -7.296230 | 6.2e-2   | 4.9e-3   | 3.1e-3   | 2.4e-4   |
+In the tables below, the columns headed "error, N layers" give the **error of the
+VQE energy**, `E_VQE - E_0`, for an ansatz with N layers (smaller is better, 0 is
+exact). It is never negative, by the variational principle. The "exact E_0" column
+is the true ground energy from exact diagonalisation, an energy rather than an
+error. All runs use seed 0.
 
-(Entries are `E_VQE - E_0`, always >= 0 by the variational principle. Seed 0.)
+| qubits | exact E_0 | error, 1 layer | error, 2 layers | error, 3 layers | error, 4 layers |
+|--------|-----------|----------------|-----------------|-----------------|-----------------|
+| 4      | -4.758770 | 2.5e-2         | 1.0e-4          | 5.7e-10         | 7.1e-12         |
+| 6      | -7.296230 | 6.2e-2         | 4.9e-3          | 3.1e-3          | 2.4e-4          |
 
 The same runs for other field strengths (`J = 1`, single seed, so treat the
-differences between neighbouring entries with caution):
+differences between neighbouring entries with caution). The entries are again the
+error `E_VQE - E_0`:
 
-| h   | qubits | layers 1 | layers 2 | layers 3 | layers 4 |
-|-----|--------|----------|----------|----------|----------|
-| 0.5 | 4      | 4.6e-2   | 2.7e-4   | 5.3e-11  | 4.8e-11  |
-| 0.5 | 6      | 2.1e-2   | 2.1e-2   | 1.1e-2   | 2.6e-4   |
-| 2.0 | 4      | 3.8e-3   | 2.0e-5   | 9.5e-5   | 9.3e-11  |
-| 2.0 | 6      | 7.9e-3   | 3.5e-4   | 2.3e-4   | 1.2e-5   |
+| h   | qubits | error, 1 layer | error, 2 layers | error, 3 layers | error, 4 layers |
+|-----|--------|----------------|-----------------|-----------------|-----------------|
+| 0.5 | 4      | 4.6e-2         | 2.7e-4          | 5.3e-11         | 4.8e-11         |
+| 0.5 | 6      | 2.1e-2         | 2.1e-2          | 1.1e-2          | 2.6e-4          |
+| 2.0 | 4      | 3.8e-3         | 2.0e-5          | 9.5e-5          | 9.3e-11         |
+| 2.0 | 6      | 7.9e-3         | 3.5e-4          | 2.3e-4          | 1.2e-5          |
 
 At 6 qubits the ordered side (`h = 0.5`) was *harder* than the critical point at 2 and
 3 layers, and the strongly-field-dominated side (`h = 2`) was easiest, which is
