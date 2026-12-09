@@ -58,6 +58,48 @@ The transverse-field Ising model (TFIM) on a chain of n spins (qubits):
 H = -J * sum_i Z_i Z_{i+1}  -  h * sum_i X_i
 ```
 
+### What `Z` and `X` do
+
+- **`Z = [[1, 0], [0, -1]]`** leaves `|0>` alone and flips the sign of `|1>`:
+  `Z|0> = +|0>`, `Z|1> = -|1>`. So `|0>` and `|1>` are its eigenvectors, with
+  eigenvalues `+1` and `-1`, and `Z = 1 - 2 * bit`. It reads out a bit: the
+  expectation value is `<Z> = P(0) - P(1)`, where `P(0)` and `P(1)` are the
+  probabilities of measuring 0 and 1 (see lesson 1). Measuring in the standard
+  basis *is* measuring `Z`. As a gate, `Z` only changes phases: it turns `|+>` into
+  `|->` and never changes `P(0)` or `P(1)`.
+- **`Z Z` on two neighbouring qubits** is `+1` when they agree and `-1` when they
+  differ:
+
+  | state | `|00>` | `|01>` | `|10>` | `|11>` |
+  |-------|--------|--------|--------|--------|
+  | `Z Z` | +1     | -1     | -1     | +1     |
+
+  So `-J Z_i Z_{i+1}` is an energy that is lowest when neighbours agree. On its own
+  this is the *classical* Ising model: an energy for each bit configuration,
+  diagonal in the bitstring basis.
+- **`X = [[0, 1], [1, 0]]`** swaps `|0>` and `|1>`. Its eigenvectors are
+  `|+> = (|0> + |1>)/sqrt(2)` and `|-> = (|0> - |1>)/sqrt(2)`, with eigenvalues
+  `+1` and `-1`. As a term in `H` it is the *transverse* field: it points
+  perpendicular to the `Z` axis the spins like to align along.
+
+**Why these two?** Partly convention, partly convenience. The Ising model comes from
+magnetism, where spins point up or down along a chosen axis that is conventionally
+called `z`; `Z`'s eigenvalues `+1` and `-1` are those two directions, and we map them
+to `|0>` and `|1>`. Our simulator's basis, amplitudes and sampling are all in the `Z`
+basis, so `Z` is the one Pauli that is already diagonal and needs no rotation to
+measure. `X` is the natural partner because it does not commute with `Z` (see
+below): it is what makes the problem quantum. Swapping the roles of `X` and `Z` (a
+Hadamard on every qubit does it) gives the same physics, since the axis labels are
+arbitrary.
+
+More generally the Paulis `X`, `Y`, `Z` are the standard building blocks of qubit
+Hamiltonians. Each is Hermitian (a legitimate observable with real eigenvalues) and
+unitary, squares to the identity, and has eigenvalues `+1` and `-1`. With `I`,
+products of them span every Hermitian matrix on n qubits, so a list of
+`(coefficient, Pauli string)` can express any Hamiltonian.
+
+### Notation and the two constants
+
 Here `Z_i` means a `Z` acting on qubit `i` and the identity on all others (the
 Pauli string `"IZZI"` has `Z` on qubits 1 and 2, and likewise for `X_i`). The two
 constants set the strength of each term:
@@ -144,6 +186,52 @@ the inner product with `psi`.
 
 The Bell state is perfectly correlated in `ZZ` and `XX`, perfectly anti-correlated
 in `YY`, and each single qubit on its own is completely random (`<Z> = 0`).
+
+### Expectation values from eigenvalues and eigenvectors
+
+`<psi|O|psi>` is an *average over measurement outcomes*. Take a Hermitian operator
+`O` (an observable) with eigenvectors `|k>` and eigenvalues `lambda_k`. The
+eigenvectors form a basis, so write `|psi> = sum_k c_k |k>` with `c_k = <k|psi>`.
+Then
+
+```
+<psi|O|psi> = sum_k |c_k|^2 lambda_k = sum_k p_k lambda_k,      p_k = |<k|psi>|^2
+```
+
+Measuring `O` returns one of its eigenvalues `lambda_k`, with probability `p_k`, and
+the expectation value is the probability-weighted average of those eigenvalues.
+
+- **`Z`**: eigenvectors `|0>`, `|1>` with eigenvalues `+1`, `-1`, so
+  `<Z> = P(0) - P(1)`.
+- **`X`**: eigenvectors `|+>`, `|->` with eigenvalues `+1`, `-1`, so
+  `<X> = |<+|psi>|^2 - |<-|psi>|^2`. For `|0> = (|+> + |->)/sqrt(2)` both
+  probabilities are 0.5, so `<X> = 0`.
+- **A Pauli string** such as `ZZ`: its eigenvalues are `+1` for an even number of 1s
+  on the qubits where it acts and `-1` for an odd number. That is the parity rule
+  used below.
+- **The Hamiltonian**: the eigenvalues are the energies `E_k`, so
+  `<H> = sum_k p_k E_k`. Every `p_k >= 0`, `sum_k p_k = 1` and `E_k >= E_0`, so
+  `<H> >= E_0`: that is the variational principle of section 3.
+
+You can check it numerically on a small state:
+
+```python
+>>> import numpy as np
+>>> psi = np.array([np.cos(0.3), np.sin(0.3) * np.exp(0.5j)])   # a generic 1-qubit state
+>>> for name, O in (("Z", q.Z), ("X", q.X), ("Y", q.Y)):
+...     lam, V = np.linalg.eigh(O)              # eigenvalues lam[k], eigenvectors V[:, k]
+...     p = np.abs(V.conj().T @ psi) ** 2       # p_k = |<k|psi>|^2
+...     print(name, round(float(p @ lam), 6), round(float(np.vdot(psi, O @ psi).real), 6))
+Z 0.825336 0.825336
+X 0.49552 0.49552
+Y 0.270704 0.270704
+```
+
+The two columns are `sum_k p_k lambda_k` and `<psi|O|psi>`; they agree. But the two
+routes have very different costs. The eigen-decomposition needs the full matrix,
+which is exponentially large, so it is for checking small cases only. On hardware you
+never see the eigenvectors: you rotate the basis, take shots, and average the
+`+1`/`-1` outcomes, as described next.
 
 **But a real quantum computer does not let you read amplitudes.** You can only
 measure all qubits in the `Z` basis and get a random bitstring. So how do you
