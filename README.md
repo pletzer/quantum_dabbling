@@ -12,7 +12,7 @@ no physics required.
 | # | Topic | Status |
 |---|-------|--------|
 | 1 | [Build a statevector simulator](lessons/01-statevector-simulator.md) | ready |
-| 2 | Pauli expectation values, Ising Hamiltonian, VQE | planned |
+| 2 | [Find a ground state with VQE](lessons/02-vqe-ising.md) (Pauli expectation values, Ising Hamiltonian, shot noise) | ready |
 | 3 | QFT and phase estimation | planned |
 | 4 | A quantum linear solver for a 1D Poisson problem (HHL) | planned |
 | 5 | Same circuits in Qiskit / PennyLane, with noise | planned |
@@ -27,6 +27,7 @@ cd quantum_dabbling
 uv venv && uv pip install -e ".[dev]"
 .venv/bin/pytest
 .venv/bin/python examples/01_bell_and_ghz.py
+.venv/bin/python examples/02_vqe_ising.py   # ~30 s, writes lessons/img/vqe_ising.png
 ```
 
 ## Layout

@@ -1,0 +1,260 @@
+# Lesson 2: Find a ground state with VQE
+
+**Goal:** solve a real problem on the simulator from lesson 1: find the lowest
+energy state of a chain of interacting spins, using the same recipe a quantum
+computer would use (a short parametrised circuit tuned by a classical optimiser).
+Along the way you learn how quantum programs get answers *out* of a state:
+expectation values, measurement bases and shot noise.
+
+**You need:** lesson 1 (`State`, gates, sampling) and some comfort with
+eigenvalue problems and optimisation (`scipy.optimize`).
+
+**Code for this lesson:**
+[`pauli.py`](../src/qdab/pauli.py) (Pauli strings, expectation values),
+[`ising.py`](../src/qdab/ising.py) (the Hamiltonian and the exact reference answer),
+[`vqe.py`](../src/qdab/vqe.py) (ansatz, gradient, optimiser),
+tests in [`test_pauli.py`](../tests/test_pauli.py) and
+[`test_ising_vqe.py`](../tests/test_ising_vqe.py),
+example in [`examples/02_vqe_ising.py`](../examples/02_vqe_ising.py).
+
+## Definition of terms
+
+- **Pauli matrices.** The four 2x2 matrices `I`, `X`, `Y`, `Z`. All are Hermitian
+  and unitary, and every 2x2 Hermitian matrix is a combination of them.
+- **Pauli string.** A tensor product of Paulis, one per qubit, written as letters:
+  `"XZIY"` is X on qubit 0, Z on qubit 1, nothing on qubit 2, Y on qubit 3.
+- **Hamiltonian.** A Hermitian matrix `H` whose eigenvalues are the allowed
+  energies. We write it as a sum of Pauli strings, `H = sum_k c_k P_k`, stored as
+  a list of `(c_k, "pauli string")` pairs.
+- **Ground state.** The eigenvector of `H` with the lowest eigenvalue `E_0`.
+- **Expectation value.** `<P> = <psi|P|psi>`, the average result of measuring the
+  observable `P` on many copies of `|psi>`. For a Hermitian operator it is real.
+- **Ansatz.** A family of states `|psi(theta)>` produced by a circuit whose gates
+  depend on tunable angles `theta`. (German for "approach"; physicists use it for
+  "an educated guess for the form of the solution".)
+- **Variational principle.** For *any* state, `<psi|H|psi> >= E_0`. So minimising
+  the energy over a family of states gives an upper bound on `E_0`.
+- **Shot noise.** The statistical error from estimating an expectation value
+  with a finite number of measurements.
+
+## 1. The problem
+
+The transverse-field Ising model (TFIM) on a chain of n spins (qubits):
+
+```
+H = -J * sum_i Z_i Z_{i+1}  -  h * sum_i X_i
+```
+
+The first term rewards neighbours that agree in the `Z` basis (all `|0>` or all
+`|1>`). The second rewards each spin being in `|+>`. The two terms do not commute,
+so neither state can satisfy both and the ground state is a genuinely entangled
+compromise. For an infinite chain the balance flips at `h = J`, a quantum phase
+transition, and that critical point is the hardest case. We use `J = h = 1`.
+
+```python
+>>> import qdab as q
+>>> q.tfim_hamiltonian(3, J=1.0, h=0.5)
+[(-1.0, 'ZZI'), (-1.0, 'IZZ'), (-0.5, 'XII'), (-0.5, 'IXI'), (-0.5, 'IIX')]
+```
+
+For small n we can get the exact answer classically, which gives us something to
+check VQE against: build the 2^n x 2^n matrix and find its lowest eigenvalue
+(`exact_ground_state`: dense `eigh` for tiny sizes, otherwise
+`scipy.sparse.linalg.eigsh`). That does not scale:
+this is the exponential wall from lesson 1, now for matrices. VQE's bet is that a
+quantum computer holds the state in n qubits, so only the *energy evaluation* is
+quantum and the rest is classical.
+
+```python
+>>> e0, _ = q.exact_ground_state(q.tfim_hamiltonian(4, 1.0, 1.0), 4)
+>>> e0
+-4.758770483143634
+```
+
+## 2. Getting numbers out of a state: expectation values
+
+The energy of a state is `<H> = sum_k c_k <P_k>`, so everything reduces to
+`<psi|P|psi>` for Pauli strings. In the simulator that is easy: apply `P` and take
+the inner product with `psi`.
+
+```python
+>>> from qdab import State, H
+>>> bell = State.zero(2).apply(H, 0).cnot(0, 1)
+>>> [q.expectation_pauli(bell, p) for p in ("ZZ", "XX", "YY", "ZI")]
+[0.9999999999999998, 0.9999999999999998, -0.9999999999999998, 0.0]
+```
+
+The Bell state is perfectly correlated in `ZZ` and `XX`, perfectly anti-correlated
+in `YY`, and each single qubit on its own is completely random (`<Z> = 0`).
+
+**But a real quantum computer does not let you read amplitudes.** You can only
+measure all qubits in the `Z` basis and get a random bitstring. So how do you
+estimate `<XX>`? You rotate the state first, so the `X` measurement becomes a `Z`
+measurement:
+
+| to measure | apply before measuring |
+|------------|------------------------|
+| `Z`        | nothing                |
+| `X`        | `H`                    |
+| `Y`        | `S†` then `H`          |
+
+Then each shot gives a bitstring, and contributes `+1` if an even number of the
+measured bits on the qubits where `P` is not `I` are 1, and `-1` if odd. The
+average over shots estimates `<P>`. That is `sampled_expectation_pauli`:
+
+```python
+>>> q.sampled_expectation_pauli(bell, "XX", 1000, rng=0)
+1.0
+```
+
+For the Bell state `XX` is deterministic, so every shot agrees. In general the
+estimate fluctuates by about `1/sqrt(shots)`: to gain one more digit you need 100
+times more shots. This is the main practical cost of variational algorithms, and
+the third panel of the figure below measures it.
+
+## 3. The variational idea
+
+For any normalised `|psi>`, expanding in eigenstates of `H` shows
+`<psi|H|psi> >= E_0`: you can never go below the true ground energy. So:
+
+1. Pick a family `|psi(theta)>` from a circuit with tunable angles `theta`.
+2. Evaluate `E(theta) = <psi(theta)|H|psi(theta)>`.
+3. Let a classical optimiser change `theta` to lower `E`.
+
+Whatever you find is an upper bound on `E_0`, and it is exact if the family
+happens to contain the ground state. The family here is a **hardware-efficient
+ansatz**: `layers` repetitions of "an `RY` rotation on every qubit, then a CNOT
+ladder", plus a final `RY` layer. The `RY`s give the state freedom; the CNOTs
+entangle neighbours (without them the state would be a product state and could
+not describe the entangled ground state).
+
+```python
+>>> n, layers = 4, 3
+>>> ham = q.tfim_hamiltonian(n, 1.0, 1.0)
+>>> res = q.run_vqe(ham, n, layers)
+>>> res["energy"], res["energy"] - e0
+(-4.758770482576472, 5.67e-10)
+>>> res["state"]
+State(4 qubits: (0.48+0j)|0000> + (0.255+0j)|0001> + ... )
+```
+
+With 3 layers and 16 parameters, VQE matches the exact energy to about 1e-9. The
+ansatz only uses real gates, so amplitudes stay real; that is enough here because
+`H` is a real matrix whose ground state is real.
+
+## 4. The optimiser, and the parameter-shift rule
+
+Optimisers like BFGS want the gradient `dE/dtheta`. On a real device you cannot
+back-propagate through the state (you never see it), but for gates of the form
+`exp(-i theta P/2)` with `P` a Pauli (like `RY`), `E(theta)` is a sinusoid in each
+parameter, `E = A cos(theta - phi) + C`, so its slope can be read off two
+evaluations:
+
+```
+dE/dtheta = [ E(theta + pi/2) - E(theta - pi/2) ] / 2          (parameter-shift rule)
+```
+
+(Check: `cos(x + pi/2) - cos(x - pi/2) = -2 sin x`, which is twice the derivative
+of `cos x`.) That is `parameter_shift_gradient`; the test checks it against
+finite differences. The price is 2 energy evaluations per parameter per
+gradient. On hardware each evaluation costs (number of Hamiltonian terms) x
+shots circuit runs, so a full gradient costs 2 x (parameters) x terms x shots. `run_vqe` reports `n_evals`, the number of energy evaluations, as
+a proxy for that cost.
+
+## 5. Results
+
+Run `.venv/bin/python examples/02_vqe_ising.py` (about 30 s). With `J = h = 1`:
+
+| qubits | exact E_0 | layers 1 | layers 2 | layers 3 | layers 4 |
+|--------|-----------|----------|----------|----------|----------|
+| 4      | -4.758770 | 2.5e-2   | 1.0e-4   | 5.7e-10  | 7.1e-12  |
+| 6      | -7.296230 | 6.2e-2   | 4.9e-3   | 3.1e-3   | 2.4e-4   |
+
+(Entries are `E_VQE - E_0`, always >= 0 by the variational principle. Seed 0.)
+
+![VQE results](img/vqe_ising.png)
+
+What to notice:
+
+- **Depth buys accuracy**, but not uniformly. At 4 qubits the error drops by
+  about 5 orders of magnitude from 1 to 3 layers. At 6 qubits, going from 2 to 3
+  layers helps little (4.9e-3 to 3.1e-3), then 4 layers gains another factor of
+  ten. In the middle panel the 3-layer run flattens early and never improves.
+- **It is not bad luck.** Starting from six different random seeds, the 6-qubit,
+  3-layer runs all stop at an error of about 3.1e-3 with a gradient below 1e-4.
+  We have not worked out whether this is a limit of this particular ansatz or a
+  broad flat region of the landscape; telling the two apart is exercise 7.
+- **Cost grows quickly.** Evaluations rose from a few hundred (4 qubits, 1 layer)
+  to tens of thousands (6 qubits, 3 layers), and every one of those would be
+  thousands of shots on hardware.
+- **Shot noise falls as `1/sqrt(shots)`** (right panel). Even at 100,000 shots per
+  Hamiltonian term the 4-qubit energy is only good to about 5e-3, which is larger
+  than the 6-qubit 4-layer VQE error (2.4e-4). A 6-qubit Hamiltonian has more terms,
+  so its shot noise would be worse still. On hardware you could not resolve
+  the gains from deeper circuits without a very large number of shots.
+
+A sampled energy of the converged 4-qubit state, using 1000 shots per term:
+
+```python
+>>> q.expectation(res["state"], ham)
+-4.758770482576472
+>>> q.sampled_expectation(res["state"], ham, 1000, rng=0)
+-4.804
+```
+
+## 6. Be honest about what this shows
+
+This lesson does **not** show a quantum advantage. A classical computer with a
+laptop solves this model to machine precision for n = 20 or more (exact
+diagonalisation), and far beyond that with tensor networks. VQE is a way to learn
+the *workflow* of a hybrid quantum-classical algorithm. Whether such algorithms
+beat classical methods on problems that matter is an open research question, and
+noise, shot cost and optimisation difficulties like the ones above are the reason.
+
+## 7. Exercises
+
+1. **Correlators.** Work out `<ZZ>`, `<XX>`, `<YY>` for the Bell state by hand,
+   then check with `expectation_pauli`. Why can't all three be `+1`?
+2. **Measurement bases.** Prepare `|+i> = S H |0>`. Show `<Y> = 1` exactly, and that
+   `sampled_expectation_pauli` returns it. Then remove the `S†` from the `Y` case
+   in `pauli.py` and see what goes wrong.
+3. **Shot noise.** For a random 3-qubit state estimate `<XYZ>` with 100, 10^4 and
+   10^6 shots, 50 times each. Plot the standard deviation against shots.
+4. **Phase diagram.** For n = 6, sweep `h` from 0 to 2 (J = 1). Plot the exact
+   `E_0 / n` and the end-to-end VQE error. Where is VQE hardest, and why would you
+   expect that?
+5. **Order parameter.** Plot `<Z_i Z_{i+1}>` in the ground state against `h`.
+6. **Change the ansatz.** Remove the CNOTs, so the ansatz is a product state. What
+   error remains at n = 4? Then try a ring (`CNOT(n-1 -> 0)` added) or a final
+   `RZ` layer.
+7. **The 6-qubit plateau.** Is the 3-layer plateau a property of the ansatz or of
+   the optimiser? Try other optimisers (`L-BFGS-B`, COBYLA), a different CNOT
+   pattern, or random restarts over a wide range of initial angles.
+8. **Gradient cost.** Count energy evaluations for parameter shift, finite
+   differences and a gradient-free optimiser such as COBYLA at n = 4, 3 layers.
+   Which wins in a simulator? Which would win on hardware, where each evaluation
+   costs shots?
+9. **Periodic chain.** Use `periodic=True`. Does the ground-state energy per spin
+   change? Does the same ansatz still work?
+
+## 8. How the code is tested
+
+`tests/test_pauli.py` checks expectation values against known states (Bell
+correlators, `|+>`, `|0>`), `apply_pauli_string` against explicit sparse matrices,
+and the *sampled* estimator against the exact one within `5/sqrt(shots)`, which
+catches a wrong basis rotation (the `YY` Bell test is deterministic).
+
+`tests/test_ising_vqe.py` checks the Hamiltonian's limits (`h = 0` gives
+`-J(n-1)`; `J = 0` gives `-h n`), that the exact ground state really is an
+eigenvector, the **variational principle** (random parameters never give an
+energy below `E_0`), parameter shift against finite differences, and that VQE
+reaches the exact answer at n = 4 with monotonically decreasing energy.
+
+Notice the pattern: every fast or clever piece is checked against a slow, obvious
+one, or against a mathematical property that must hold.
+
+## Next
+
+Lesson 3 builds the quantum Fourier transform and phase estimation, the
+subroutines behind most algorithms with a proven quantum speedup, and
+sets up the linear solver of lesson 4.
