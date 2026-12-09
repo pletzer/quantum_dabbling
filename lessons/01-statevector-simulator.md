@@ -29,8 +29,11 @@ Terms used throughout the lesson. Skim them now and come back as needed.
   complex.
 - **Superposition.** A state with more than one non-zero amplitude, e.g.
   `(|0> + |1>)/sqrt(2)`.
-- **Entanglement.** A multi-qubit state that cannot be written as a product of
-  single-qubit states, e.g. the Bell state `(|00> + |11>)/sqrt(2)`.
+- **Entanglement.** A multi-qubit state that cannot be written as a tensor
+  product of single-qubit states, e.g. the Bell state
+  `(|00> + |11>)/sqrt(2)`. By contrast, `|+> ⊗ |0> = (|00> + |10>)/sqrt(2)`,
+  with `|+> = (|0> + |1>)/sqrt(2)`, is a tensor product of single-qubit states
+  and is *not* entangled.
 - **Gate.** An operation applied to one or more qubits, represented by a
   unitary matrix.
 - **Unitary.** A matrix `U` with `U†U = I`: it preserves the norm of the state
