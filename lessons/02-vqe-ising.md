@@ -38,6 +38,13 @@ example in [`examples/02_vqe_ising.py`](../examples/02_vqe_ising.py).
 - **Ansatz.** A family of states `|psi(theta)>` produced by a circuit whose gates
   depend on tunable angles `theta`. (German for "approach"; physicists use it for
   "an educated guess for the form of the solution".)
+- **Layer.** One repetition of the same block of gates *inside the circuit*. It
+  describes the circuit's shape (its depth), is fixed before the run starts, and
+  sets how many parameters the ansatz has and how rich a family of states it can
+  reach. In our ansatz one layer is "an `RY` on every qubit, then a CNOT ladder".
+- **Iteration.** One step of the *classical optimiser* (BFGS), which updates all
+  the angles to lower the energy. Not to be confused with a layer: each iteration
+  evaluates the whole circuit, all its layers, at the current angles.
 - **Variational principle.** For *any* state, `<psi|H|psi> >= E_0`. So minimising
   the energy over a family of states gives an upper bound on `E_0`.
 - **Shot noise.** The statistical error from estimating an expectation value
@@ -174,10 +181,34 @@ For any normalised `|psi>`, expanding in eigenstates of `H` shows
 
 Whatever you find is an upper bound on `E_0`, and it is exact if the family
 happens to contain the ground state. The family here is a **hardware-efficient
-ansatz**: `layers` repetitions of "an `RY` rotation on every qubit, then a CNOT
-ladder", plus a final `RY` layer. The `RY`s give the state freedom; the CNOTs
-entangle neighbours (without them the state would be a product state and could
-not describe the entangled ground state).
+ansatz**, meaning one built from simple gates a device natively provides rather
+than from anything specific to the problem: `layers` repetitions of "an `RY`
+rotation on every qubit, then a CNOT ladder", plus a final `RY` layer. The `RY`s
+give the state freedom; the CNOTs entangle neighbours (without them the state
+would be a product state and could not describe the entangled ground state).
+
+For 3 qubits and 2 layers the circuit is (`●` is a CNOT's control, `⊕` its target):
+
+```
+q0: ─RY(θ00)─●────────RY(θ10)─●────────RY(θ20)─
+q1: ─RY(θ01)─⊕──●─────RY(θ11)─⊕──●─────RY(θ21)─
+q2: ─RY(θ02)────⊕─────RY(θ12)────⊕─────RY(θ22)─
+    └─── layer 1 ────┘└─── layer 2 ───┘└─final┘
+```
+
+Each angle `θ_lq` is a separate parameter that the optimiser adjusts: `l` is the
+layer counted from 0 (so `θ0q` belongs to "layer 1" in the picture, and `θ2q` is the
+final `RY`), `q` the qubit, matching `params[l, q]` in `ansatz()`. In general:
+
+- **Parameters:** `(layers + 1) x n`, one `RY` per qubit per layer plus the final
+  set. For `n = 4` and 3 layers that is 16.
+- **CNOTs:** `layers x (n - 1)`, so 9 for `n = 4` and 3 layers.
+- **0 layers** means no CNOTs: just one `RY` per qubit, a product state (see
+  exercise 6).
+
+Each extra layer lets entanglement spread one step further along the chain and adds
+`n` parameters, so the family of reachable states grows, at the price of a deeper
+circuit and a harder optimisation.
 
 ```python
 >>> n, layers = 4, 3
