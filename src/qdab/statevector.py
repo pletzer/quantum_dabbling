@@ -8,6 +8,9 @@ Conventions
   ``q0*2**(n-1) + ... + q_{n-1}``.
 * A gate on k qubits is a ``2**k x 2**k`` unitary. We never build the full
   ``2**n x 2**n`` matrix: the gate is contracted with the relevant axes only.
+* The functions below work on bare arrays. The ``State`` class at the bottom
+  wraps them in a friendlier interface (``State.zero(2).apply(H, 0)``) and is
+  what the lessons use.
 """
 from __future__ import annotations
 
@@ -63,7 +66,7 @@ def apply_gate(psi: np.ndarray, gate: np.ndarray, qubits) -> np.ndarray:
     """Apply a k-qubit ``gate`` to ``qubits`` (an int or a sequence of k ints).
 
     The gate's first tensor factor acts on ``qubits[0]``, and so on.
-    Returns a new array; ``psi`` is not modified.
+    Returns the new state as a new array; ``psi`` is not modified.
     """
     if isinstance(qubits, (int, np.integer)):
         qubits = (int(qubits),)
@@ -111,3 +114,83 @@ def sample(psi: np.ndarray, shots: int, rng=None) -> dict[str, int]:
         key = format(int(o), f"0{n}b")
         counts[key] = counts.get(key, 0) + 1
     return dict(sorted(counts.items()))
+
+
+# ---- the State class --------------------------------------------------------
+class State:
+    """The state of an n-qubit register: the vector of its 2**n amplitudes.
+
+    Stored as ``self.data``, a complex array of shape ``(2,)*n``. A ``State``
+    is immutable in spirit: every method that changes the state (``apply``,
+    ``apply_controlled``, ``cnot``) returns a *new* ``State`` and leaves the
+    original untouched, so calls can be chained::
+
+        bell = State.zero(2).apply(H, 0).cnot(0, 1)
+        bell.sample(1000)
+    """
+
+    def __init__(self, amplitudes):
+        """Build a state from amplitudes: a flat vector of length 2**n, or an
+        array of shape ``(2,)*n``."""
+        a = np.array(amplitudes, dtype=complex)  # copy
+        if a.ndim == 1:
+            n = int(round(np.log2(a.size))) if a.size > 0 else -1
+            if n < 0 or 2**n != a.size:
+                raise ValueError(f"length {a.size} is not a power of 2")
+            a = a.reshape((2,) * n)
+        elif any(d != 2 for d in a.shape):
+            raise ValueError(f"expected shape (2,)*n, got {a.shape}")
+        self.data = a
+
+    @classmethod
+    def zero(cls, n: int) -> "State":
+        """The |00...0> state of n qubits."""
+        return cls(zero_state(n))
+
+    @property
+    def n_qubits(self) -> int:
+        return self.data.ndim
+
+    # -- changing the state (each returns a new State) --
+    def apply(self, gate: np.ndarray, qubits) -> "State":
+        """Apply a k-qubit gate to ``qubits`` (an int or a sequence of k ints)."""
+        return State(apply_gate(self.data, gate, qubits))
+
+    def apply_controlled(self, gate: np.ndarray, control: int, target: int) -> "State":
+        """Apply a single-qubit gate to ``target`` when ``control`` is |1>."""
+        return State(apply_controlled(self.data, gate, control, target))
+
+    def cnot(self, control: int, target: int) -> "State":
+        """Flip ``target`` when ``control`` is |1>."""
+        return self.apply_controlled(X, control, target)
+
+    # -- looking at the state --
+    def to_vector(self) -> np.ndarray:
+        """The 2**n amplitudes as a flat vector (qubit 0 = most significant bit)."""
+        return to_vector(self.data).copy()
+
+    def probabilities(self) -> np.ndarray:
+        """Born-rule probabilities |a_i|^2 of the 2**n bitstrings."""
+        return probabilities(self.data)
+
+    def sample(self, shots: int, rng=None) -> dict[str, int]:
+        """Measure all qubits ``shots`` times; counts keyed by bitstring."""
+        return sample(self.data, shots, rng)
+
+    def norm(self) -> float:
+        """The 2-norm of the amplitude vector (1 for a valid state)."""
+        return float(np.linalg.norm(self.data))
+
+    def __array__(self, dtype=None, copy=None):
+        return np.asarray(self.data, dtype=dtype)
+
+    def __repr__(self) -> str:
+        n = self.n_qubits
+        terms = [
+            f"({a.real:.3g}{a.imag:+.3g}j)|{format(i, f'0{n}b')}>"
+            for i, a in enumerate(to_vector(self.data))
+            if abs(a) > 1e-12
+        ]
+        if len(terms) > 8:
+            terms = terms[:8] + ["..."]
+        return f"State({n} qubits: {' + '.join(terms) if terms else '0'})"

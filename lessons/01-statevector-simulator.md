@@ -18,15 +18,16 @@ Terms used throughout the lesson. Skim them now and come back as needed.
   in a combination of both (see *superposition*).
 - **Register.** A group of n qubits that we treat as one system, like a CPU
   register but holding a quantum state. The register is the container.
-- **State.** The contents of the register: a vector of 2^n complex numbers
-  describing it at a given moment. Gates change the state; the register stays
-  the same n qubits.
+- **State.** The contents of the register, given by the vector of its 2^n
+  amplitudes `(a_0, ..., a_{2^n-1})`, one per bitstring. Gates change the
+  state; the register stays the same n qubits. In the code, a state is a
+  `qdab.State` object.
 - **Basis state / bitstring.** One of the 2^n definite values the register could
   be read out as, written `|q0 q1 ... q_{n-1}>` with each `q` equal to 0 or 1,
   e.g. `|101>`. Each bitstring has an *index* i, its value as a binary number.
-- **Amplitude.** The complex number `a_i` multiplying basis state `i` in the
-  state vector. Amplitudes are not probabilities: they can be negative or
-  complex.
+- **Amplitude.** One entry `a_i` of the state: a complex number weighting
+  bitstring `i`. Amplitudes are not probabilities: they can be negative or
+  complex, and the probability of reading out `i` is `|a_i|^2`.
 - **Superposition.** A state with more than one non-zero amplitude, e.g.
   `(|0> + |1>)/sqrt(2)`.
 - **Entanglement.** A multi-qubit state that cannot be written as a tensor
@@ -86,6 +87,15 @@ out = np.tensordot(g, psi, axes=(gate_input_axes, qubit_axes))
 return np.moveaxis(out, range(k), qubit_axes)   # put the axes back
 ```
 
+Inside a `State`, the amplitudes live in an ordinary NumPy array,
+`state.data`, of shape `(2,)*n`.
+
+Applying a gate never changes a state in place: `state.apply(gate, qubits)`
+returns a **new** `State` and leaves the original untouched. That is why code
+reads `psi = psi.apply(H, 0)`, and why you can chain calls:
+`State.zero(2).apply(H, 0).cnot(0, 1)`. (Updating in place would save the 16 * 2^n
+bytes copied per gate, but returning new states is simpler to reason about and test.)
+
 Cost per gate is O(2^n), and the memory is 16 * 2^n bytes. This is also why
 classical simulation hits a wall near 30-40 qubits: **the state itself is
 exponentially large**. Note that this is the same trick used for applying
@@ -96,6 +106,25 @@ Different libraries differ here (Qiskit uses the opposite order), so check
 before comparing results.
 
 ## 3. Exercises, with the code open
+
+The `State` class has everything you need:
+
+```python
+>>> from qdab import State, H
+>>> psi = State.zero(2).apply(H, 0)    # |00> -> (|00> + |10>)/sqrt(2)
+>>> psi
+State(2 qubits: (0.707+0j)|00> + (0.707+0j)|10>)
+>>> psi.to_vector()                    # the amplitudes, qubit 0 = leftmost bit
+array([0.70710678+0.j, 0.+0.j, 0.70710678+0.j, 0.+0.j])
+>>> psi.probabilities()
+array([0.5, 0. , 0.5, 0. ])
+>>> psi.sample(1000, rng=0)            # one random bitstring per shot
+{'00': 473, '10': 527}
+```
+
+Other methods: `apply(gate, qubits)`, `cnot(control, target)`,
+`apply_controlled(gate, control, target)`, `norm()` and `n_qubits`. Gates such as
+`H`, `X`, `Z`, `RY(theta)` are plain 2x2 NumPy arrays in `qdab`.
 
 Run the example first:
 
@@ -117,7 +146,7 @@ uv venv && uv pip install -e ".[dev]"
    `H` on both again. Which qubit changed, the control or the target?
 5. **Testing physics.** Verify `H Z H = X` and `RX(pi) = -i X` numerically (see
    `test_rotations_identities`). Why is the global phase `-i` unobservable?
-6. **Scaling.** Time `apply_gate` for n = 10, 14, 18, 22. Confirm the 2x-per-qubit
+6. **Scaling.** Time `State.apply` for n = 10, 14, 18, 22. Confirm the 2x-per-qubit
    growth and estimate the largest n your laptop can handle.
 
 ## 4. How the code is tested
@@ -126,7 +155,9 @@ uv venv && uv pip install -e ".[dev]"
 a slow dense reference (`full_matrix`) on random states, random unitaries and
 random qubit orderings, plus norm preservation and known states. Testing a fast
 implementation against an obviously-correct slow one is a good habit for any
-numerical code.
+numerical code. `tests/test_state.py` then checks that the friendlier `State`
+interface agrees with the underlying functions, never mutates its input, and
+copies the amplitudes it is given.
 
 ## Next
 
