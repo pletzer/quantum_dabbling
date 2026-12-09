@@ -315,6 +315,42 @@ the *workflow* of a hybrid quantum-classical algorithm. Whether such algorithms
 beat classical methods on problems that matter is an open research question, and
 noise, shot cost and optimisation difficulties like the ones above are the reason.
 
+### Where does a quantum advantage come from?
+
+It is tempting to think a quantum computer is faster because it computes
+`<psi|H|psi>` faster. It is not. If you already have the state vector, the classical
+calculation is cheap (it is what `expectation` does). The hard part is *holding* the
+state: n qubits have 2^n amplitudes, which is exactly the exponential wall of
+lesson 1.
+
+- **What a quantum computer provides** is the ability to prepare and manipulate
+  such a state in n physical qubits. A circuit costs time proportional to its
+  number of gates, not to 2^n, so for circuits that produce states too large for a
+  classical simulator to store, it does in polynomial resources what a classical
+  machine needs exponential resources for. The measurement is just the way to read
+  something out.
+- **What it does not provide** is a faster readout. Estimating an expectation value
+  to precision `epsilon` takes about `1/epsilon^2` shots per Hamiltonian term, far
+  worse than the exact inner product you get from a state vector. The advantage, if
+  any, is only that you can reach states you could never write down.
+- **For VQE specifically, an advantage is unproven.** Good classical methods exist,
+  such as tensor networks (DMRG is excellent for 1D chains like ours), quantum Monte
+  Carlo and coupled cluster, and the noise, shot-cost and optimisation issues above
+  count against VQE.
+
+The strongest evidence for speed-ups lies elsewhere:
+
+| problem | expected speed-up | caveats |
+|---------|-------------------|---------|
+| Simulating quantum dynamics (time evolution) | exponential (believed) | probably the most natural application |
+| Factoring (Shor) | exponential | uses the quantum Fourier transform and phase estimation (lesson 3) |
+| Unstructured search (Grover) | quadratic | only quadratic |
+| Ground-state energy by phase estimation | can beat VQE in principle | needs deep, error-corrected circuits and a good starting state |
+| Linear systems (HHL) | exponential under assumptions | loading the data and reading out the answer can cancel the gain (lesson 4) |
+
+So the benefit is better described as "efficiently preparing and manipulating states
+with exponentially many amplitudes" than as "faster expectation values".
+
 ## 7. Exercises
 
 1. **Correlators.** Work out `<ZZ>`, `<XX>`, `<YY>` for the Bell state by hand,
