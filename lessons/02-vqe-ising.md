@@ -67,10 +67,33 @@ ground state, and we are free to measure energies in units of `J`. In code they 
 the arguments of `tfim_hamiltonian(n, J, h)`.
 
 The first term therefore rewards neighbours that agree in the `Z` basis (all `|0>`
-or all `|1>`), and the second rewards each spin being in `|+>`. The two terms do not commute,
-so neither state can satisfy both and the ground state is a genuinely entangled
-compromise. For an infinite chain the balance flips at `h = J`, a quantum phase
-transition, and that critical point is the hardest case. We use `J = h = 1`.
+or all `|1>`), and the second rewards each spin being in `|+>`.
+
+**Why the two terms compete.** `Z` and `X` on the same qubit *anticommute*:
+`XZ = -ZX`, so their commutator `[Z, X] = ZX - XZ = 2iY` is not zero. The same is
+true of the sums: for example `[Z_i Z_{i+1}, X_i] = 2i Y_i Z_{i+1} ≠ 0`. (Note that
+`Z_i` and `Z_{i+1}` on *different* qubits do commute, as do all the `ZZ` terms with
+each other, and all the `X` terms with each other. Only a `Z` and an `X` on the
+same qubit clash.)
+
+This matters because operators that commute can be diagonalised together, which
+reduces the problem to a classical one. If `H` were only the `ZZ` terms, or only
+the `X` terms, it would be easy:
+
+- With only the `ZZ` term (`h = 0`), the ground states are `|00...0>` and
+  `|11...1>`: every bond is satisfied.
+- With only the `X` term (`J = 0`), the ground state is `|++...+>`: every spin is
+  satisfied.
+
+These two answers are different states, and since the terms do not commute, no
+common eigenbasis lets us settle each term separately. Each term can only be
+lowered by giving up something in the other, so the ground state of `H` is an
+entangled compromise between the two. (This particular chain also has an exact
+solution, via the Jordan-Wigner mapping to free fermions, but that trick does not
+extend to generic Hamiltonians, so we treat it as a black box and check against
+exact diagonalisation instead.) For an infinite chain the balance flips
+at `h = J`, a quantum phase transition, and that critical point is the hardest
+case. We use `J = h = 1`.
 
 ```python
 >>> import qdab as q
